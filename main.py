@@ -1,12 +1,15 @@
-from job_hunter.scrapers.dummy_scraper import DummyScraper
+from job_hunter.scrapers.greenhouse_scraper import GreenhouseScraper
 from job_hunter.tracker.csv_tracker import CSVTracker
 
 
 def main():
     tracker = CSVTracker()
-    scraper = DummyScraper()
+
+    scraper = GreenhouseScraper("stripe")
 
     jobs = scraper.scrape()
+
+    print(f"Found {len(jobs)} jobs")
 
     added = 0
 
@@ -14,8 +17,7 @@ def main():
         if tracker.add_job(job):
             added += 1
 
-    print(f"Found: {len(jobs)} jobs")
-    print(f"Added: {added} new jobs")
+    print(f"Added {added} jobs")
 
 
 if __name__ == "__main__":
