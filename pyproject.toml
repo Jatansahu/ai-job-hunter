@@ -1,0 +1,29 @@
+[project]
+name = "ai-job-hunter"
+version = "0.1.0"
+description = "AI-powered Data Engineering Job Search Platform"
+requires-python = ">=3.12"
+
+dependencies = [
+    "beautifulsoup4",
+    "lxml",
+    "loguru",
+    "openpyxl",
+    "pandas",
+    "playwright",
+    "python-dotenv",
+    "pyyaml",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "ruff",
+    "black",
+]
+
+[tool.black]
+line-length = 100
+
+[tool.ruff]
+line-length = 100
