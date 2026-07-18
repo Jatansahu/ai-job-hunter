@@ -1,18 +1,22 @@
-from job_hunter.models.job import Job
+from job_hunter.scrapers.dummy_scraper import DummyScraper
 from job_hunter.tracker.csv_tracker import CSVTracker
 
-tracker = CSVTracker()
 
-job = Job(
-    company="Google",
-    title="Data Engineer",
-    location="Bangalore",
-    experience="2 Years",
-    posted_at="Today",
-    apply_url="https://careers.google.com/job123",
-    source="Google Careers",
-)
+def main():
+    tracker = CSVTracker()
+    scraper = DummyScraper()
 
-tracker.add_job(job)
+    jobs = scraper.scrape()
 
-print(tracker.get_all_jobs())
+    added = 0
+
+    for job in jobs:
+        if tracker.add_job(job):
+            added += 1
+
+    print(f"Found: {len(jobs)} jobs")
+    print(f"Added: {added} new jobs")
+
+
+if __name__ == "__main__":
+    main()
