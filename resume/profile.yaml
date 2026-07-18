@@ -1,0 +1,93 @@
+# Real resume content, transcribed from Jatan_Sahu_Resume.pdf.
+# Feeds the ResumeGenerator (services/resume_generator.py) to produce job-tailored
+# Markdown/DOCX resumes under reports/resumes/.
+# Matching criteria used for job filtering/scoring lives separately in config/resume.yaml.
+
+full_name: "Jatan Sahu"
+
+contact:
+  email: "jatansahu01@gmail.com"
+  phone: "7089867994"
+  location: "Bangalore, Karnataka"
+  linkedin: "https://www.linkedin.com/in/jatan-sahu-2a06381b1/"
+  github: "https://github.com/Jatansahu"
+  portfolio: "https://linktr.ee/jatansahu"
+
+summary: >
+  Data Engineer with 2+ years building real-time pipelines and allocation systems,
+  driving ₹6Cr+ in annual savings and cutting decision-system latency from 5s to
+  <1s at scale (100+ pipelines, 12 Kafka streams).
+
+skill_groups:
+  - category: "Languages"
+    items: ["Python", "SQL", "Pyspark"]
+  - category: "Data Engineering"
+    items: ["Kafka", "Airflow", "Docker", "Linux", "APIs", "Metabase"]
+  - category: "Cloud & Storage"
+    items: ["AWS (EC2, EMR, S3, Athena, Bedrock)", "Hudi", "Iceberg", "DuckDB"]
+  - category: "Databases"
+    items: ["MySQL", "PostgreSQL"]
+  - category: "GenAI Tools"
+    items: ["Claude", "Chatgpt", "NLQ systems"]
+  - category: "Applied ML / AI"
+    items: ["Linear Assignment", "K-Means", "DBSCAN", "Time series prediction"]
+
+experience:
+  - title: "Data Engineer"
+    company: "Yulu Bikes"
+    location: "Bangalore"
+    start_date: "Sep 2024"
+    end_date: "Present"
+    subsections:
+      - heading: "Data Platform"
+        bullets:
+          - "Designed and maintained 100+ data pipelines and 12 Kafka streams on AWS with Airflow, powering real-time and batch workloads across the analytics platform."
+          - "Leading platform migration from Hudi to Iceberg, cutting EMR costs and delivering faster queries for ELT pipelines."
+          - "Drove a DuckDB-powered database-split migration, consolidating 620+ Yulu into a unified analytics platform."
+          - "Implemented PII protection for restricted columns across 30+ tables during prod-to-lake ingestion, using salted MD5 hashing."
+          - "Owned real-time data ingestion and table management for the YuMove project end to end, maintaining 112+ tables."
+          - "Built an end-to-end Claude-powered data agent integrating Athena, Metabase reports, data catalogs, Airflow logs, and 14+ repos, enabling the team to query data, debug pipelines, and raise PRs via natural language."
+      - heading: "Operations"
+        bullets:
+          - "Architected an end-to-end Roadside Assistance system (Kafka, Python, Flask, Airflow) for low-latency decisioning, cutting API latency from 5s to <1s; received the Best Performer Award for this project."
+          - "Built a real-time operator allocation system end to end, driving automation and saving ₹6Cr+ annually."
+      - heading: "YuMove"
+        bullets:
+          - "Optimized allocation via pooling, scheduling, and scoring — increasing orders/hour (1.1 → 2.5+) and earnings/hour (₹48 → ₹110)."
+          - "Ran A/B tests across 5+ clusters with 7+ experiment variants to validate allocation and pricing strategies."
+          - "Deployed 8+ real-time ML pipelines — next-order prediction, restaurant wait-time, speed prediction, demand prediction, relaxed hexes, and dynamic pricing — in collaboration with data scientists."
+          - 'Led end-to-end build of the "Bring Back Home" rider feature from competitive analysis to production, improving driver drifting by 89%.'
+    tech_stack: "Python, SQL, Kafka, Airflow, Spark, Docker, Linux, EC2, Hudi, Iceberg, GenAI custom tools"
+
+  - title: "Jr. Data Engineer Intern"
+    company: "GrowExx AI Solutions"
+    location: "Ahmedabad, Gujarat"
+    start_date: "Jan 2024"
+    end_date: "Jul 2024"
+    subsections:
+      - heading: null
+        bullets:
+          - "Built ETL pipelines on AWS & Snowflake to enable scalable analytics and reporting workflows."
+          - "Engineered a real-time disease prediction model with XGBoost, achieving 92.67% accuracy, using Kafka and Spark."
+          - "Completed 9 Udemy certifications covering AWS, Data Engineering, APIs, Snowflake, and NLP."
+    tech_stack: "Jira, SQL, Python, Talend, Spark, AWS, Azure, Snowflake, Airflow, Tableau, ML, Kafka"
+
+education:
+  - degree: "M.Sc. Data Science, CGPA: 8.43"
+    institution: "Dhirubhai Ambani University, Gandhinagar, Gujarat"
+    location: "Gandhinagar, Gujarat"
+    graduation_date: "Jul 2022 – Jul 2024"
+    coursework: "DBMS, Mathematics, Data Visualization, Tableau, Statistics, Machine Learning"
+  - degree: "B.Sc. Computer Science, 77.82%"
+    institution: "St. Aloysius College, Jabalpur, Madhya Pradesh"
+    location: "Jabalpur, Madhya Pradesh"
+    graduation_date: "Jul 2018 – Jul 2021"
+    coursework: "Calculus, Linear Algebra, Data Structures and Algorithms"
+
+achievements:
+  - "Ranked #1 among 100+ participants in ML competitions at DA-IICT; solved 500+ DSA and SQL problems across platforms."
+  - "Mentored 100+ students in data engineering and data science fundamentals; authored 150+ technical blogs on Data Engineering and AI."
+  - "Core Member, BusinessClub, DA-IICT (Aug 2022 – Aug 2023)."
+  - "Volunteer & Boys Unit Head, NSS, St. Aloysius College — B Certificate (Aug 2018 – Mar 2021)."
+
+certifications: []

@@ -1,0 +1,59 @@
+# {{ profile.full_name }}
+
+{{ profile.email }} | {{ profile.phone }} | {{ profile.location }}
+{{ profile.linkedin }} | {{ profile.github }} | {{ profile.portfolio }}
+
+## Summary
+
+{{ tailored_summary }}
+
+## Work Experience
+
+{% for entry in profile.experience %}
+### {{ entry.title }} | {{ entry.company }} — {{ entry.location }}
+{{ entry.start_date }} – {{ entry.end_date }}
+
+{% for section in entry.subsections %}
+{% if section.heading %}
+*{{ section.heading }}*
+{% endif %}
+{% for bullet in section.bullets %}
+- {{ bullet }}
+{% endfor %}
+
+{% endfor %}
+{% if entry.tech_stack %}
+**Tech:** {{ entry.tech_stack }}
+
+{% endif %}
+{% endfor %}
+## Education
+
+{% for entry in profile.education %}
+**{{ entry.institution }}** — {{ entry.degree }} ({{ entry.graduation_date }})
+{% if entry.coursework %}
+Relevant coursework: {{ entry.coursework }}
+{% endif %}
+
+{% endfor %}
+## Skills
+
+{% for group in skill_groups %}
+**{{ group.category }}:** {% for item in group['items'] %}{% if item.matched %}**{{ item.name }}**{% else %}{{ item.name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}
+
+{% endfor %}
+{% if profile.achievements %}
+## Achievements & Involvement
+
+{% for achievement in profile.achievements %}
+- {{ achievement }}
+{% endfor %}
+{% endif %}
+{% if profile.certifications %}
+
+## Certifications
+
+{% for cert in profile.certifications %}
+- {{ cert }}
+{% endfor %}
+{% endif %}

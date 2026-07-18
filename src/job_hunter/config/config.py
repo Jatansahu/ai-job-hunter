@@ -29,3 +29,7 @@ class Config:
     @property
     def max_experience(self):
         return self.config.get("experience", {}).get("max_years", 3)
+    
+    @property
+    def lever_companies(self):
+        return self.config.get("lever", [])

@@ -23,6 +23,8 @@ logs/
 # Reports
 reports/*.xlsx
 reports/*.csv
+reports/resumes/
+reports/cover_letters/
 
 # OS Files
 .DS_Store

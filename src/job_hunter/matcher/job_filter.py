@@ -1,14 +1,15 @@
-import re
+from typing import Optional
 
 from job_hunter.config.config import Config
 from job_hunter.models.job import Job
+from job_hunter.utils.experience import parse_min_experience
 
 
 class JobFilter:
     """Filters jobs based on user preferences."""
 
-    def __init__(self):
-        self.config = Config()
+    def __init__(self, config: Optional[Config] = None):
+        self.config = config or Config()
 
     def is_relevant(self, job: Job) -> bool:
         """Returns True if the job matches the configured criteria."""
@@ -35,12 +36,9 @@ class JobFilter:
         return any(loc.lower() in location for loc in self.config.locations)
 
     def _experience_matches(self, experience: str) -> bool:
-        if not experience:
+        min_years = parse_min_experience(experience)
+
+        if min_years is None:
             return True
 
-        numbers = re.findall(r"\d+", experience)
-
-        if not numbers:
-            return True
-
-        return min(map(int, numbers)) <= self.config.max_experience
+        return min_years <= self.config.max_experience
