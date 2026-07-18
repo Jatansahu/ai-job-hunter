@@ -1,0 +1,24 @@
+greenhouse:
+  - stripe
+  - notion
+  - coinbase
+  - plaid
+  - figma
+  - docker
+  - scaleai
+
+keywords:
+  - Data Engineer
+  - Analytics Engineer
+  - Data Platform
+  - Machine Learning Engineer
+
+locations:
+  - Bangalore
+  - Bengaluru
+  - Hyderabad
+  - Pune
+  - Remote
+
+experience:
+  max_years: 3
