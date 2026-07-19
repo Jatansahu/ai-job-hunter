@@ -17,13 +17,13 @@ def manager(tmp_path: Path) -> ScraperManager:
     return ScraperManager(config=Config(config_path=str(config_path)), max_workers=4, max_retries=1)
 
 
-def make_job(apply_url: str) -> Job:
+def make_job(apply_url: str, posted_at: str = "2026-01-01") -> Job:
     return Job(
         company="Acme",
         title="Data Engineer",
         location="Bangalore",
         experience="2 Years",
-        posted_at="2026-01-01",
+        posted_at=posted_at,
         apply_url=apply_url,
         source="Greenhouse",
     )
@@ -86,3 +86,49 @@ def test_scrape_with_retry_raises_after_exhausting_attempts(manager: ScraperMana
         manager._scrape_with_retry(task)
 
     assert always_fails.call_count == 1
+
+
+def test_no_cap_applied_when_not_configured(manager: ScraperManager):
+    jobs = [make_job(f"https://example.com/{i}") for i in range(5)]
+
+    assert manager._apply_company_cap(jobs) == jobs
+
+
+def test_cap_keeps_most_recently_posted_jobs(tmp_path: Path):
+    config_path = tmp_path / "companies.yaml"
+    config_path.write_text(dedent("""
+        keywords: []
+        max_jobs_per_company: 2
+    """))
+    capped_manager = ScraperManager(config=Config(config_path=str(config_path)))
+
+    jobs = [
+        make_job("https://example.com/old", posted_at="2024-01-01T00:00:00+00:00"),
+        make_job("https://example.com/newest", posted_at="2026-06-01T00:00:00+00:00"),
+        make_job("https://example.com/middle", posted_at="2025-06-01T00:00:00+00:00"),
+    ]
+
+    result = capped_manager._apply_company_cap(jobs)
+
+    assert [job.apply_url for job in result] == [
+        "https://example.com/newest",
+        "https://example.com/middle",
+    ]
+
+
+def test_cap_treats_unparseable_posted_at_as_oldest(tmp_path: Path):
+    config_path = tmp_path / "companies.yaml"
+    config_path.write_text(dedent("""
+        keywords: []
+        max_jobs_per_company: 1
+    """))
+    capped_manager = ScraperManager(config=Config(config_path=str(config_path)))
+
+    jobs = [
+        make_job("https://example.com/unknown", posted_at=""),
+        make_job("https://example.com/known", posted_at="2026-01-01T00:00:00+00:00"),
+    ]
+
+    result = capped_manager._apply_company_cap(jobs)
+
+    assert [job.apply_url for job in result] == ["https://example.com/known"]

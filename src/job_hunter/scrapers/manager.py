@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Callable, List, Optional
 
 from loguru import logger
@@ -8,6 +9,9 @@ from job_hunter.config.config import Config
 from job_hunter.models.job import Job
 from job_hunter.scrapers.greenhouse_scraper import GreenhouseScraper
 from job_hunter.scrapers.lever_scraper import LeverScraper
+from job_hunter.utils.dates import parse_posted_at
+
+_EPOCH = datetime.min.replace(tzinfo=timezone.utc)
 
 DEFAULT_MAX_WORKERS = 8
 DEFAULT_MAX_RETRIES = 2
@@ -67,10 +71,25 @@ class ScraperManager:
                     )
                     continue
 
-                logger.info("{} -> {}: scraped {} job(s)", task.source, task.company, len(result))
-                jobs.extend(result)
+                capped_result = self._apply_company_cap(result)
+                logger.info(
+                    "{} -> {}: scraped {} job(s) ({} kept after cap)",
+                    task.source, task.company, len(result), len(capped_result),
+                )
+                jobs.extend(capped_result)
 
         return jobs
+
+    def _apply_company_cap(self, jobs: List[Job]) -> List[Job]:
+        """Keep only the most recently posted `max_jobs_per_company` jobs, if configured."""
+        cap = self.config.max_jobs_per_company
+        if not cap or len(jobs) <= cap:
+            return jobs
+
+        def posted_at_key(job: Job) -> datetime:
+            return parse_posted_at(job.posted_at) or _EPOCH
+
+        return sorted(jobs, key=posted_at_key, reverse=True)[:cap]
 
     def _build_tasks(self) -> List[ScrapeTask]:
         greenhouse_tasks = [

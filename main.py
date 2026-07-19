@@ -89,7 +89,7 @@ def _build_parser() -> argparse.ArgumentParser:
         subparser.add_argument(
             "--formats",
             nargs="+",
-            choices=["markdown", "docx"],
+            choices=["markdown", "docx", "pdf"],
             default=["markdown", "docx"],
             help="Which formats to generate (default: both).",
         )

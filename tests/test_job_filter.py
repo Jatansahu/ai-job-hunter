@@ -73,3 +73,53 @@ def test_relevant_when_location_is_remote(job_filter: JobFilter):
     job = make_job(location="Remote - India")
 
     assert job_filter.is_relevant(job) is True
+
+
+def test_relevant_when_no_freshness_limit_configured(job_filter: JobFilter):
+    job = make_job(posted_at="2020-01-01T00:00:00+00:00")
+
+    assert job_filter.is_relevant(job) is True
+
+
+def test_not_relevant_when_older_than_freshness_window(tmp_path: Path):
+    config_path = tmp_path / "companies.yaml"
+    config_path.write_text(
+        dedent(
+            """
+            keywords:
+              - Data Engineer
+            locations:
+              - Bangalore
+            experience:
+              max_years: 3
+            freshness_hours: 24
+            """
+        )
+    )
+    fresh_filter = JobFilter(config=Config(config_path=str(config_path)))
+
+    job = make_job(posted_at="2020-01-01T00:00:00+00:00")
+
+    assert fresh_filter.is_relevant(job) is False
+
+
+def test_not_relevant_when_posted_at_unparseable_and_freshness_enabled(tmp_path: Path):
+    config_path = tmp_path / "companies.yaml"
+    config_path.write_text(
+        dedent(
+            """
+            keywords:
+              - Data Engineer
+            locations:
+              - Bangalore
+            experience:
+              max_years: 3
+            freshness_hours: 24
+            """
+        )
+    )
+    fresh_filter = JobFilter(config=Config(config_path=str(config_path)))
+
+    job = make_job(posted_at="")
+
+    assert fresh_filter.is_relevant(job) is False

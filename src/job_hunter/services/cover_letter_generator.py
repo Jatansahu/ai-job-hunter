@@ -1,17 +1,24 @@
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, Iterable
+from xml.sax.saxutils import escape as xml_escape
 
 from docx import Document
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from loguru import logger
+from reportlab.lib.pagesizes import LETTER
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import inch
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
 from job_hunter.models.job import Job
 from job_hunter.models.resume_profile import ResumeProfile
+from job_hunter.services.pdf_fonts import PDF_FONT_BOLD, PDF_FONT_REGULAR, register_pdf_fonts
 from job_hunter.services.skill_matching import top_matched_skill_names
 from job_hunter.utils.filenames import sanitize_filename
 
-SUPPORTED_FORMATS = ("markdown", "docx")
+SUPPORTED_FORMATS = ("markdown", "docx", "pdf")
+PDF_MARGIN = 0.75 * inch
 
 
 class CoverLetterGenerator:
@@ -73,6 +80,11 @@ class CoverLetterGenerator:
             path = self._render_docx(context, base_filename)
             generated["docx"] = path
             logger.info("Generated DOCX cover letter: {}", path)
+
+        if "pdf" in formats:
+            path = self._render_pdf(context, base_filename)
+            generated["pdf"] = path
+            logger.info("Generated PDF cover letter: {}", path)
 
         return generated
 
@@ -153,4 +165,37 @@ class CoverLetterGenerator:
 
         output_path = self.output_dir / f"{base_filename}.docx"
         document.save(str(output_path))
+        return output_path
+
+    def _render_pdf(self, context: dict, base_filename: str) -> Path:
+        register_pdf_fonts()
+        profile: ResumeProfile = context["profile"]
+
+        body_style = ParagraphStyle("body", fontName=PDF_FONT_REGULAR, fontSize=10.5, leading=14, spaceAfter=10)
+        header_style = ParagraphStyle("header", fontName=PDF_FONT_BOLD, fontSize=11, leading=14, spaceAfter=2)
+
+        def esc(text: str) -> str:
+            return xml_escape(text)
+
+        story = [
+            Paragraph(esc(profile.full_name), header_style),
+            Paragraph(esc(f"{profile.email} | {profile.phone} | {profile.location}"), body_style),
+            Paragraph(esc(f"{profile.linkedin} | {profile.github} | {profile.portfolio}"), body_style),
+            Spacer(1, 12),
+            Paragraph(esc(context["today_date"]), body_style),
+            Spacer(1, 12),
+            Paragraph(esc(context["salutation"]), body_style),
+            Paragraph(esc(context["opening_paragraph"]), body_style),
+            Paragraph(esc(context["body_paragraph"]), body_style),
+            Paragraph(esc(context["closing_paragraph"]), body_style),
+            Paragraph("Sincerely,", body_style),
+            Paragraph(esc(profile.full_name), body_style),
+        ]
+
+        output_path = self.output_dir / f"{base_filename}.pdf"
+        doc = SimpleDocTemplate(
+            str(output_path), pagesize=LETTER,
+            topMargin=PDF_MARGIN, bottomMargin=PDF_MARGIN, leftMargin=PDF_MARGIN, rightMargin=PDF_MARGIN,
+        )
+        doc.build(story)
         return output_path

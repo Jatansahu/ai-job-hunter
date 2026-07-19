@@ -1,16 +1,26 @@
+# Company slugs are verified to return real job data from each ATS's public API
+# as of 2026-07-18 (Greenhouse: boards-api.greenhouse.io, Lever: api.lever.co).
+# Only companies with a confirmed India-based presence are kept, alongside a
+# few large global employers with sizeable India teams.
 greenhouse:
   - stripe
-  - notion
   - coinbase
-  - plaid
   - figma
-  - docker
   - scaleai
+  - postman        # moved from lever: below, its actual slug lives here
+  - groww          # Indian fintech (Bangalore)
+  - phonepe        # Indian fintech (Bangalore)
+  - highradius     # large India (Hyderabad) engineering org
+  - druva          # Pune-founded, India R&D
+  - observeai       # Bangalore engineering hub
+  - turing         # sizeable India (Bengaluru/Gurugram) team
 
 lever:
   - netflix
-  - rippling
-  - postman
+  - cred           # Indian fintech (Bengaluru)
+  - meesho         # Indian e-commerce (Bangalore)
+  - paytm          # Indian fintech (Noida)
+  - mindtickle     # Indian SaaS (Bengaluru/Pune)
 
 keywords:
   - Data Engineer
@@ -23,7 +33,22 @@ locations:
   - Bengaluru
   - Hyderabad
   - Pune
+  - Noida
+  - Gurugram
+  - Gurgaon
+  - Mumbai
+  - Delhi
+  - Ahmedabad
   - Remote
+  - India
 
 experience:
   max_years: 3
+
+# Only keep postings from the last N hours. Set to a larger number (or remove
+# this key) if the filter is too strict and returns too few/no jobs.
+freshness_hours: 24
+
+# Cap how many postings are kept per company after scraping, so one large
+# company (e.g. Paytm with 200+ open reqs) doesn't crowd out smaller ones.
+max_jobs_per_company: 3

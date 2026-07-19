@@ -1,21 +1,35 @@
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, Iterable, List
+from xml.sax.saxutils import escape as xml_escape
 
 from docx import Document
+from docx.shared import Inches, Pt
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from loguru import logger
+from reportlab.lib.pagesizes import LETTER
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import inch
+from reportlab.platypus import Paragraph, SimpleDocTemplate
 
 from job_hunter.models.job import Job
 from job_hunter.models.resume_profile import ResumeProfile
+from job_hunter.services.pdf_fonts import PDF_FONT_BOLD, PDF_FONT_REGULAR, register_pdf_fonts
 from job_hunter.services.skill_matching import mark_matching_skills
 from job_hunter.utils.filenames import sanitize_filename
 
-SUPPORTED_FORMATS = ("markdown", "docx")
+SUPPORTED_FORMATS = ("markdown", "docx", "pdf")
+
+# Tuned so the fixed content in resume/profile.yaml renders on a single page.
+# If you significantly grow the profile content, these may need adjusting.
+COMPACT_MARGIN = Inches(0.35)
+BODY_FONT_SIZE = 8.7
+HEADING_FONT_SIZE = 10
+NAME_FONT_SIZE = 14
 
 
 class ResumeGenerator:
-    """Generates a job-tailored resume from a candidate profile and a Job."""
+    """Generates a job-tailored, one-page resume from a candidate profile and a Job."""
 
     def __init__(
         self,
@@ -46,7 +60,7 @@ class ResumeGenerator:
 
         Args:
             job: The job to tailor the resume for.
-            formats: Which formats to generate. Subset of ("markdown", "docx").
+            formats: Which formats to generate. Subset of ("markdown", "docx", "pdf").
 
         Returns:
             A mapping of format name to the generated file path.
@@ -71,9 +85,14 @@ class ResumeGenerator:
             logger.info("Generated Markdown resume: {}", path)
 
         if "docx" in formats:
-            path = self._render_docx(job, tailored_summary, skill_groups, base_filename)
+            path = self._render_docx(tailored_summary, skill_groups, base_filename)
             generated["docx"] = path
             logger.info("Generated DOCX resume: {}", path)
+
+        if "pdf" in formats:
+            path = self._render_pdf(tailored_summary, skill_groups, base_filename)
+            generated["pdf"] = path
+            logger.info("Generated PDF resume: {}", path)
 
         return generated
 
@@ -106,55 +125,70 @@ class ResumeGenerator:
         output_path.write_text(content, encoding="utf-8")
         return output_path
 
+    # -- DOCX -----------------------------------------------------------
+
     def _render_docx(
         self,
-        job: Job,
         tailored_summary: str,
         skill_groups: List[dict],
         base_filename: str,
     ) -> Path:
         document = Document()
 
-        document.add_heading(self.profile.full_name, level=0)
-        document.add_paragraph(
-            f"{self.profile.email} | {self.profile.phone} | {self.profile.location}"
+        style = document.styles["Normal"]
+        style.font.size = Pt(BODY_FONT_SIZE)
+
+        section = document.sections[0]
+        section.top_margin = COMPACT_MARGIN
+        section.bottom_margin = COMPACT_MARGIN
+        section.left_margin = COMPACT_MARGIN
+        section.right_margin = COMPACT_MARGIN
+
+        name_paragraph = document.add_paragraph()
+        name_paragraph.paragraph_format.space_after = Pt(0)
+        name_run = name_paragraph.add_run(self.profile.full_name)
+        name_run.bold = True
+        name_run.font.size = Pt(NAME_FONT_SIZE)
+
+        self._add_tight_paragraph(
+            document, f"{self.profile.email} | {self.profile.phone} | {self.profile.location}"
         )
-        document.add_paragraph(
-            f"{self.profile.linkedin} | {self.profile.github} | {self.profile.portfolio}"
+        self._add_tight_paragraph(
+            document, f"{self.profile.linkedin} | {self.profile.github} | {self.profile.portfolio}"
         )
 
-        document.add_heading("Summary", level=1)
-        document.add_paragraph(tailored_summary)
+        self._add_docx_heading(document, "Summary")
+        self._add_tight_paragraph(document, tailored_summary)
 
-        document.add_heading("Work Experience", level=1)
+        self._add_docx_heading(document, "Work Experience")
         for entry in self.profile.experience:
-            document.add_heading(f"{entry.title} | {entry.company} — {entry.location}", level=2)
-            document.add_paragraph(f"{entry.start_date} – {entry.end_date}")
+            self._add_tight_paragraph(
+                document, f"{entry.title} | {entry.company} — {entry.location}", bold=True
+            )
+            self._add_tight_paragraph(document, f"{entry.start_date} – {entry.end_date}")
 
-            for section in entry.subsections:
-                if section.heading:
-                    heading_paragraph = document.add_paragraph()
-                    heading_paragraph.add_run(section.heading).italic = True
-
-                for bullet in section.bullets:
-                    document.add_paragraph(bullet, style="List Bullet")
+            for subsection in entry.subsections:
+                if subsection.heading:
+                    self._add_tight_paragraph(document, subsection.heading, italic=True)
+                for bullet in subsection.bullets:
+                    self._add_docx_bullet(document, bullet)
 
             if entry.tech_stack:
-                tech_paragraph = document.add_paragraph()
+                tech_paragraph = self._add_tight_paragraph(document)
                 tech_paragraph.add_run("Tech: ").bold = True
                 tech_paragraph.add_run(entry.tech_stack)
 
-        document.add_heading("Education", level=1)
+        self._add_docx_heading(document, "Education")
         for entry in self.profile.education:
-            edu_paragraph = document.add_paragraph()
+            edu_paragraph = self._add_tight_paragraph(document)
             edu_paragraph.add_run(entry.institution).bold = True
             edu_paragraph.add_run(f" — {entry.degree} ({entry.graduation_date})")
             if entry.coursework:
-                document.add_paragraph(f"Relevant coursework: {entry.coursework}")
+                self._add_tight_paragraph(document, f"Relevant coursework: {entry.coursework}")
 
-        document.add_heading("Skills", level=1)
+        self._add_docx_heading(document, "Skills")
         for group in skill_groups:
-            skills_paragraph = document.add_paragraph()
+            skills_paragraph = self._add_tight_paragraph(document)
             skills_paragraph.add_run(f"{group['category']}: ").bold = True
             for i, item in enumerate(group["items"]):
                 run = skills_paragraph.add_run(item["name"])
@@ -163,15 +197,166 @@ class ResumeGenerator:
                     skills_paragraph.add_run(", ")
 
         if self.profile.achievements:
-            document.add_heading("Achievements & Involvement", level=1)
+            self._add_docx_heading(document, "Achievements & Involvement")
             for achievement in self.profile.achievements:
-                document.add_paragraph(achievement, style="List Bullet")
+                self._add_docx_bullet(document, achievement)
 
         if self.profile.certifications:
-            document.add_heading("Certifications", level=1)
+            self._add_docx_heading(document, "Certifications")
             for cert in self.profile.certifications:
-                document.add_paragraph(cert, style="List Bullet")
+                self._add_docx_bullet(document, cert)
 
         output_path = self.output_dir / f"{base_filename}.docx"
         document.save(str(output_path))
+        return output_path
+
+    @staticmethod
+    def _add_docx_heading(document: Document, text: str):
+        paragraph = document.add_paragraph()
+        paragraph.paragraph_format.space_before = Pt(4)
+        paragraph.paragraph_format.space_after = Pt(1)
+        run = paragraph.add_run(text.upper())
+        run.bold = True
+        run.font.size = Pt(HEADING_FONT_SIZE)
+        return paragraph
+
+    @staticmethod
+    def _add_tight_paragraph(document: Document, text: str = "", bold: bool = False, italic: bool = False):
+        paragraph = document.add_paragraph()
+        paragraph.paragraph_format.space_before = Pt(0)
+        paragraph.paragraph_format.space_after = Pt(0)
+        paragraph.paragraph_format.line_spacing = 1.0
+        if text:
+            run = paragraph.add_run(text)
+            run.bold = bold
+            run.italic = italic
+        return paragraph
+
+    @staticmethod
+    def _add_docx_bullet(document: Document, text: str):
+        paragraph = document.add_paragraph(text, style="List Bullet")
+        paragraph.paragraph_format.space_before = Pt(0)
+        paragraph.paragraph_format.space_after = Pt(0)
+        paragraph.paragraph_format.line_spacing = 1.0
+        return paragraph
+
+    # -- PDF ------------------------------------------------------------
+
+    def _pdf_styles(self) -> Dict[str, ParagraphStyle]:
+        leading = BODY_FONT_SIZE + 1.5
+
+        return {
+            "name": ParagraphStyle(
+                "name", fontName=PDF_FONT_BOLD, fontSize=NAME_FONT_SIZE,
+                alignment=1, spaceAfter=0,
+            ),
+            "contact": ParagraphStyle(
+                "contact", fontName=PDF_FONT_REGULAR, fontSize=8, alignment=1, spaceAfter=0,
+            ),
+            "heading": ParagraphStyle(
+                "heading", fontName=PDF_FONT_BOLD, fontSize=HEADING_FONT_SIZE,
+                spaceBefore=4, spaceAfter=1,
+            ),
+            "body": ParagraphStyle(
+                "body", fontName=PDF_FONT_REGULAR, fontSize=BODY_FONT_SIZE, leading=leading, spaceAfter=0,
+            ),
+            "bold_body": ParagraphStyle(
+                "bold_body", fontName=PDF_FONT_BOLD, fontSize=BODY_FONT_SIZE,
+                leading=leading, spaceAfter=0,
+            ),
+            "italic_body": ParagraphStyle(
+                "italic_body", fontName=PDF_FONT_REGULAR, fontSize=BODY_FONT_SIZE,
+                leading=leading, spaceAfter=0,
+            ),
+            "bullet": ParagraphStyle(
+                "bullet", fontName=PDF_FONT_REGULAR, fontSize=BODY_FONT_SIZE, leading=leading,
+                spaceAfter=0, leftIndent=10, firstLineIndent=-10,
+            ),
+        }
+
+    def _render_pdf(
+        self,
+        tailored_summary: str,
+        skill_groups: List[dict],
+        base_filename: str,
+    ) -> Path:
+        register_pdf_fonts()
+        styles = self._pdf_styles()
+        story = []
+
+        def esc(text: str) -> str:
+            return xml_escape(text)
+
+        story.append(Paragraph(esc(self.profile.full_name), styles["name"]))
+        story.append(Paragraph(
+            esc(f"{self.profile.email} | {self.profile.phone} | {self.profile.location}"),
+            styles["contact"],
+        ))
+        story.append(Paragraph(
+            esc(f"{self.profile.linkedin} | {self.profile.github} | {self.profile.portfolio}"),
+            styles["contact"],
+        ))
+
+        story.append(Paragraph("SUMMARY", styles["heading"]))
+        story.append(Paragraph(esc(tailored_summary), styles["body"]))
+
+        story.append(Paragraph("WORK EXPERIENCE", styles["heading"]))
+        for entry in self.profile.experience:
+            story.append(Paragraph(
+                esc(f"{entry.title} | {entry.company} — {entry.location}"), styles["bold_body"]
+            ))
+            story.append(Paragraph(esc(f"{entry.start_date} – {entry.end_date}"), styles["body"]))
+
+            for subsection in entry.subsections:
+                if subsection.heading:
+                    story.append(Paragraph(esc(subsection.heading), styles["italic_body"]))
+                for bullet in subsection.bullets:
+                    story.append(Paragraph(f"• {esc(bullet)}", styles["bullet"]))
+
+            if entry.tech_stack:
+                story.append(Paragraph(
+                    f"<b>Tech:</b> {esc(entry.tech_stack)}", styles["body"]
+                ))
+
+        story.append(Paragraph("EDUCATION", styles["heading"]))
+        for entry in self.profile.education:
+            story.append(Paragraph(
+                f"<b>{esc(entry.institution)}</b> — {esc(entry.degree)} ({esc(entry.graduation_date)})",
+                styles["body"],
+            ))
+            if entry.coursework:
+                story.append(Paragraph(
+                    f"Relevant coursework: {esc(entry.coursework)}", styles["body"]
+                ))
+
+        story.append(Paragraph("SKILLS", styles["heading"]))
+        for group in skill_groups:
+            items_markup = ", ".join(
+                f"<b>{esc(item['name'])}</b>" if item["matched"] else esc(item["name"])
+                for item in group["items"]
+            )
+            story.append(Paragraph(
+                f"<b>{esc(group['category'])}:</b> {items_markup}", styles["body"]
+            ))
+
+        if self.profile.achievements:
+            story.append(Paragraph("ACHIEVEMENTS &amp; INVOLVEMENT", styles["heading"]))
+            for achievement in self.profile.achievements:
+                story.append(Paragraph(f"• {esc(achievement)}", styles["bullet"]))
+
+        if self.profile.certifications:
+            story.append(Paragraph("CERTIFICATIONS", styles["heading"]))
+            for cert in self.profile.certifications:
+                story.append(Paragraph(f"• {esc(cert)}", styles["bullet"]))
+
+        output_path = self.output_dir / f"{base_filename}.pdf"
+        doc = SimpleDocTemplate(
+            str(output_path),
+            pagesize=LETTER,
+            topMargin=COMPACT_MARGIN.inches * inch,
+            bottomMargin=COMPACT_MARGIN.inches * inch,
+            leftMargin=COMPACT_MARGIN.inches * inch,
+            rightMargin=COMPACT_MARGIN.inches * inch,
+        )
+        doc.build(story)
         return output_path

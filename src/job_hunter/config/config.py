@@ -33,3 +33,19 @@ class Config:
     @property
     def lever_companies(self):
         return self.config.get("lever", [])
+
+    @property
+    def max_freshness_hours(self):
+        """Maximum age (in hours) of a posting to be considered relevant.
+
+        None (the default) disables freshness filtering.
+        """
+        return self.config.get("freshness_hours")
+
+    @property
+    def max_jobs_per_company(self):
+        """Maximum number of jobs to keep per scraped company.
+
+        None (the default) disables the cap.
+        """
+        return self.config.get("max_jobs_per_company")

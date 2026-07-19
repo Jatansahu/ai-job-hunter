@@ -2,6 +2,7 @@ from typing import Optional
 
 from job_hunter.config.config import Config
 from job_hunter.models.job import Job
+from job_hunter.utils.dates import hours_since
 from job_hunter.utils.experience import parse_min_experience
 
 
@@ -23,6 +24,9 @@ class JobFilter:
         if not self._experience_matches(job.experience):
             return False
 
+        if not self._freshness_matches(job.posted_at):
+            return False
+
         return True
 
     def _title_matches(self, title: str) -> bool:
@@ -42,3 +46,16 @@ class JobFilter:
             return True
 
         return min_years <= self.config.max_experience
+
+    def _freshness_matches(self, posted_at: str) -> bool:
+        max_hours = self.config.max_freshness_hours
+
+        if not max_hours:
+            return True
+
+        hours = hours_since(posted_at)
+        if hours is None:
+            # Can't confirm how old the posting is, so it can't pass a freshness check.
+            return False
+
+        return hours <= max_hours
